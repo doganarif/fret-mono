@@ -9,7 +9,8 @@ draws them:
 
 - **Smuggled text** written in invisible Unicode tags is spelled out, letter by letter.
 - **Zero-width characters** and **direction overrides** appear as badges.
-- **Look-alike letters**, such as a Cyrillic `а` inside a Latin word, are underlined. Normal Cyrillic text is not.
+- **Look-alike letters**, such as a Cyrillic `а` inside a Latin word, are underlined. Normal Cyrillic text is
+  not, but a lone word made only of look-alikes, such as `сор`, is.
 
 It needs no plugin and keeps working when ligatures are turned off.
 

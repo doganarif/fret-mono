@@ -64,9 +64,8 @@ def build(family, style):
     drawn = {ord(ch): to_glyph(lean(merge(parts))) for ch, parts in letters(sv, sh, bold).items()}
     drawn |= {code: to_glyph(path) for code, path in symbols().items() if code not in drawn}
     hidden, badges = reveal(sv, sh, bold)
-    drawn |= {code: to_glyph(path) for code, path in hidden.items()}
     if family.endswith("NF"):
-        drawn |= dict(nerd_icons(set(drawn)))
+        drawn |= dict(nerd_icons(drawn.keys() | hidden.keys()))
 
     names = {code: f"uni{code:04X}" if code < 0x10000 else f"u{code:X}" for code in sorted(drawn)}
     notdef = merge([box(100, 0, 900, CAP), box(200, 100, 800, CAP - 100)], pathops.PathOp.DIFFERENCE)
@@ -76,7 +75,7 @@ def build(family, style):
 
     fb = FontBuilder(UPM, isTTF=True)
     fb.setupGlyphOrder(list(glyphs))
-    fb.setupCharacterMap(names)
+    fb.setupCharacterMap(names | hidden)
     fb.setupGlyf(glyphs)
     glyf = fb.font["glyf"]
     fb.setupHorizontalMetrics({name: (ADV, getattr(glyf[name], "xMin", 0)) for name in glyphs})
@@ -121,7 +120,7 @@ def build(family, style):
 
     out = ROOT / "dist" / f"{file_name}.ttf"
     fb.save(out)
-    return f"{out.name}: {len(names)} characters"
+    return f"{out.name}: {len(names | hidden)} characters"
 
 
 if __name__ == "__main__":

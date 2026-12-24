@@ -4,6 +4,19 @@ import pytest
 import uharfbuzz as hb
 from fontTools.ttLib import TTFont
 
+# Unicode's Default_Ignorable_Code_Point: characters that engines draw as nothing.
+IGNORABLE = [
+    *(0xAD, 0x34F, 0x61C, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFEFF, 0xFFA0),
+    *range(0x180B, 0x1810),
+    *range(0x200B, 0x2010),
+    *range(0x202A, 0x202F),
+    *range(0x2060, 0x2070),
+    *range(0xFE00, 0xFE10),
+    *range(0xFFF0, 0xFFF9),
+    *range(0x1BCA0, 0x1BCA4),
+    *range(0x1D173, 0x1D17B),
+    *range(0xE0000, 0xE1000),
+]
 DIST = Path(__file__).parent.parent / "dist"
 FONTS = sorted(DIST.glob("*.ttf"))
 
@@ -34,9 +47,13 @@ class TestFont:
     def test_is_free_to_embed(self, path):
         assert TTFont(path)["OS/2"].fsType == 0
 
-    @pytest.mark.parametrize("hidden", "\u00ad\u200b\u200d\u2060\ufeff")
-    def test_shows_zero_width_characters(self, path, hidden):
-        assert shape(path, f"is{hidden}Admin")[2] == "zerowidth"
+    def test_shows_every_ignorable_character(self, path):
+        glyphs = shape(path, "".join(f"a{chr(code)}" for code in IGNORABLE))[1::2]
+        shown = [name in ("zerowidth", "bidi") or name.startswith("tag") for name in glyphs]
+        assert [f"U+{code:04X}" for code, ok in zip(IGNORABLE, shown, strict=True) if not ok] == []
+
+    def test_leaves_emoji_selectors_alone(self, path):
+        assert "zerowidth" not in shape(path, "\u2764\ufe0f")
 
     def test_shows_direction_overrides(self, path):
         assert "bidi" in shape(path, "a \u202e b")
@@ -44,11 +61,20 @@ class TestFont:
     def test_spells_out_smuggled_text(self, path):
         assert shape(path, "\U000e0068\U000e0069") == ["tagE0068", "tagE0069"]
 
-    def test_marks_look_alikes_inside_latin_words(self, path):
-        assert shape(path, "p\u0430ypal")[1] == "fake0430"
+    @pytest.mark.parametrize(
+        ("text", "marked"),
+        [
+            ("p\u0430ypal", 1),
+            ("na\u0457ve no\u0451l", 2),
+            ("\u0430", 1),
+            ("if (\u0441\u043e\u0440\u0443 == \u0445)", 5),
+            ("x = \u0441\u043e\u0440\u0443", 4),
+            ("Привет, p\u0430ypal", 1),
+        ],
+    )
+    def test_marks_look_alikes(self, path, text, marked):
+        assert sum(name.startswith("fake") for name in shape(path, text)) == marked
 
-    def test_marks_look_alikes_shaped_on_their_own(self, path):
-        assert shape(path, "\u0430") == ["fake0430"]
-
-    def test_leaves_cyrillic_text_alone(self, path):
-        assert not [name for name in shape(path, "Привет, а сор и оса") if name.startswith("fake")]
+    @pytest.mark.parametrize("text", ["Привет, а сор и оса", "А вот — её «оса» (с миром)", "Її їжа, ось"])
+    def test_leaves_cyrillic_text_alone(self, path, text):
+        assert not [name for name in shape(path, text) if name.startswith("fake")]
