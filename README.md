@@ -33,6 +33,7 @@ An app has to hand the hidden character to the font. Not every app does.
 | App | Hidden characters | Look-alikes |
 | --- | --- | --- |
 | Chrome | Yes | Yes |
+| Safari | Yes, but spaces and punctuation in smuggled text are dropped | Yes |
 | Zed | Yes, some are replaced by Zed's own marks | Yes |
 | Alacritty | A frame around the cell, the text is not spelled out | No |
 
